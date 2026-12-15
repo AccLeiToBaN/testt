@@ -1,17 +1,17 @@
 {
-  "version": 1797354527,
+  "version": 1797355927,
   "files": [
     {
       "name": "AccLuaAIHost.qa.exe",
       "url": "https://raw.githubusercontent.com/AccLeiToBaN/testt/main/ai/AccLuaAIHost.qa.exe",
-      "sha256": "c5227350863fd6135befd535d1ad1eae966cad1209cc141cbff58719c9dcad62",
-      "size": 1378816
+      "sha256": "efa5568beb0cac64af948d8c3d76e93aedfb72abf8b65281912854f723c71d2b",
+      "size": 1384960
     },
     {
       "name": "ScriptTwo.qa.lua",
       "url": "https://raw.githubusercontent.com/AccLeiToBaN/testt/main/ai/ScriptTwo.qa.lua",
-      "sha256": "18a993489968746b70cbf5d53046145f392593968753ee89c8e1e4fd6ae29ab1",
-      "size": 168858
+      "sha256": "4327451320bbe854cb398998c2bd88d0fcad985b5611c36e4a05d7af0e98a12c",
+      "size": 174346
     }
   ]
 }
