@@ -49,7 +49,7 @@
 -- Model text is display-only. It is never evaluated as Lua or as an action.
 -- No chat-frame output: replies open this window instead.
 
-local UIVER = 29
+local UIVER = 30
 local prev = _G.AccLuaAI
 if type(prev) == "table" and prev.ver == UIVER and prev.frame then
     return
@@ -78,7 +78,7 @@ if type(prev) == "table" then
     end
 end
 
-local AccLuaAI = { ver = UIVER, mode = "talk", chat = { draft = nil }, queue = {} }
+local AccLuaAI = { ver = UIVER, mode = "talk", think = false, chat = { draft = nil }, queue = {} }
 if type(prev) == "table" and (prev.mode == "actions" or prev.mode == "chat") then AccLuaAI.mode = prev.mode end
 -- Frames applied by the previous window instance still exist until /reload: keep them unloadable.
 if type(prev) == "table" and type(prev.applies) == "table" then
@@ -104,18 +104,18 @@ local function Font(obj, size)
     end
 end
 
-local ACCENT, HOVER, DOWN = { 0.13, 0.17, 0.23, 1 }, { 0.20, 0.30, 0.42, 1 }, { 0.10, 0.45, 0.80, 1 }
-local BORDER = { 0.20, 0.23, 0.29, 1 }
--- v20 theme: flat dark buttons, one blue accent for the active/pressed state.
+local ACCENT, HOVER, DOWN = { 0.12, 0.16, 0.23, 1 }, { 0.19, 0.29, 0.43, 1 }, { 0.11, 0.47, 0.84, 1 }
+local BORDER = { 0.22, 0.27, 0.36, 1 }
+-- v30 theme: sleek dark slate buttons, crisp cyan/blue active state, subtle top sheen.
 local UI = {
-    band = { 0.11, 0.12, 0.15, 1 },      -- header band
-    you = { 0.20, 0.45, 0.85, 0.10 },    -- user entry tint
-    youBar = { 0.35, 0.65, 1.0, 0.9 },
-    ai = { 1, 1, 1, 0.025 },             -- AI entry tint
-    aiBar = { 0.55, 0.60, 0.70, 0.6 },
-    code = { 0, 0, 0, 0.32 },            -- code panel
-    codeSel = { 0.20, 0.40, 0.75, 0.18 },
-    dot = { ready = { 0.30, 0.85, 0.40 }, busy = { 0.95, 0.75, 0.20 }, err = { 0.95, 0.30, 0.30 } },
+    band = { 0.09, 0.11, 0.15, 1 },      -- header band
+    you = { 0.16, 0.44, 0.86, 0.13 },    -- user entry tint
+    youBar = { 0.30, 0.68, 1.0, 0.95 },
+    ai = { 1, 1, 1, 0.03 },              -- AI entry tint
+    aiBar = { 0.35, 0.78, 0.68, 0.75 },
+    code = { 0.03, 0.04, 0.06, 0.55 },   -- code panel
+    codeSel = { 0.18, 0.42, 0.80, 0.22 },
+    dot = { ready = { 0.25, 0.88, 0.48 }, busy = { 0.98, 0.76, 0.20 }, err = { 0.96, 0.32, 0.34 } },
 }
 
 local function Backdrop(f, r, g, b, a)
@@ -222,7 +222,7 @@ local function SendTracked(kind, text)
         return false
     end
     if ChatAwaited(now) or (AccLuaAI.sysSerial and SysAwaited(now)) then return false end
-    AccLuaAI.waitingKind, AccLuaAI.waitingSince, AccLuaAI.waitingUntil = kind, now, now + 185
+    AccLuaAI.waitingKind, AccLuaAI.waitingSince, AccLuaAI.waitingUntil = kind, now, now + 65
     if SendToHost(text) then return true end
     AccLuaAI.waitingKind, AccLuaAI.waitingSince, AccLuaAI.waitingUntil = nil, nil, nil
     return false
@@ -355,9 +355,8 @@ local function FitBtn(b, minW)
     b:SetWidth(w)
     return w
 end
-local function ThinkLabel(on)
-    if on then return T("Дум:вкл", "Think on") end
-    return T("Дум:выкл", "Think off")
+local function ThinkLabel(_)
+    return "|cff6be3ffFlash|r"
 end
 
 local modeBtn = Button(frame, 52, "TALK")
@@ -369,8 +368,10 @@ do -- v20: segmented look: one dark groove behind the three tabs
     groove:SetPoint("BOTTOMRIGHT", chatBtn, "BOTTOMRIGHT", 2, -2)
     groove:SetTexture(0, 0, 0, 0.35)
 end
--- Thinking for code requests (slower, more accurate); toggled on the host with [AI:THINK=0|1].
-local thinkBtn = Button(frame, 64, ThinkLabel(true))
+-- v30: DeepSeek Flash LOW (non-thinking) indicator badge.
+local thinkBtn = Button(frame, 54, ThinkLabel(false))
+thinkBtn.bg:SetTexture(0.08, 0.20, 0.28, 1)
+thinkBtn:SetScript("OnLeave", function(self) self.bg:SetTexture(0.08, 0.20, 0.28, 1) end)
 -- v28: web search mode on the host ([AI:WEB=n]: 0 = only "?" questions, 1 = auto (default), 2 = always).
 -- Kept in AccLuaAI (the main chunk is near Lua 5.1's 200-locals limit).
 AccLuaAI.web = 1
@@ -381,6 +382,7 @@ local stopBtn = Button(frame, 56, "Stop act")
 local sayBtn = Button(frame, 40, "Say")
 
 local closeBtn = Button(frame, 22, "X")
+closeBtn:SetScript("OnEnter", function(self) self.bg:SetTexture(0.62, 0.16, 0.18, 1) end)
 closeBtn:SetScript("OnClick", function() frame:Hide() end)
 local clearBtn = Button(frame, 44, "Clear")
 local copyBtn = Button(frame, 44, "Copy")
@@ -533,11 +535,11 @@ end
 -- sent = questions for Up/Down recall (oldest first, 30 max), recall = position while browsing them.
 local function NewChat(intro) return { history = { intro }, plain = { "" }, top = 1, sent = {} } end
 AccLuaAI.chats = {
-        talk = NewChat("|cff66ccffAccLua AI|r " .. T("нейросеть подключена (модель на сервере, скачивать нечего). Первый ответ может идти несколько секунд. Вопрос словами найди/поищи - поиск в интернете; кнопка «Сеть» - когда искать.", "AI connected (the model lives on the server, nothing to download). The first reply may take a few seconds. Start with ? or say find/search for a web search; the Web button sets when to search.")),
+        talk = NewChat("|cff66ccffAccLua AI|r |cff6be3ffDeepSeek Flash (LOW)|r — " .. T("быстрые ответы без размышлений, контекст диалога сохраняется. Пишите вопрос по WoW 3.3.5a, макрос или Lua-код; «?» или «найди ...» — поиск в интернете.", "fast non-thinking replies with dialogue memory. Ask about WoW 3.3.5a, macros or Lua; start with ? or say find/search for web search.")),
     actions = NewChat("|cff66ccffACTIONS:|r " .. T("опишите действие (прыгни, сядь, открой сумку, иди к NPC ...)",
         "describe an action (jump, sit, open bags, go to NPC ...)")),
-    chat = NewChat("|cff66ccffCHAT:|r " .. T("ИИ сам отвечает в игровой чат (ЛС / Сказать). Включите «Отвечать в ЛС» или «Отвечать в /say» и добавьте ники в белый список. «Черновик» - если хотите отправлять Enter вручную. Поле ввода - вопрос к ИИ, в игру не уходит.",
-        "the AI answers in the game chat (whisper / say). Everything is off by default: enable a toggle above. The input asks the AI (e.g. \"what to reply?\") and never goes to the game.")),
+    chat = NewChat("|cff66ccffCHAT:|r " .. T("ИИ сам отвечает в игровой чат (ЛС / Сказать). Включите «Отвечать в ЛС» или «Отвечать в /say» и добавьте ники в белый список (или нажмите «+ Цель»). «Черновик» — если хотите отправлять Enter вручную.",
+        "the AI answers in the game chat (whisper / say). Enable a toggle above and add names to the allowlist (or click +Target). Draft puts the reply in chat input for manual Enter.")),
 }
 local function ModeOf(mode) if mode == "actions" or mode == "chat" then return mode end return "talk" end
 local function Chat(mode) return AccLuaAI.chats[ModeOf(mode)] end
@@ -1124,6 +1126,9 @@ input:SetScript("OnEditFocusGained", SyncHint)
 input:SetScript("OnEditFocusLost", SyncHint)
 local sendBtn = Button(frame, 56, "Send")
 sendBtn:SetHeight(22)
+sendBtn.bg:SetTexture(0.11, 0.44, 0.80, 1)
+sendBtn:SetScript("OnEnter", function(self) self.bg:SetTexture(0.16, 0.54, 0.92, 1) end)
+sendBtn:SetScript("OnLeave", function(self) self.bg:SetTexture(0.11, 0.44, 0.80, 1) end)
 sendBtn:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -24, 9)
 -- Recall the previous question (same as the Up arrow in the input). The arrow is a texture:
 -- the Friz font has no arrow glyph.
@@ -1181,6 +1186,9 @@ end
 -- Request Stop: visible only while a TALK/ACTIONS reply is awaited (the input shrinks to make room).
 local cancelBtn = Button(frame, 48, T("Стоп", "Stop"))
 cancelBtn:SetHeight(22)
+cancelBtn.bg:SetTexture(0.60, 0.16, 0.18, 1)
+cancelBtn:SetScript("OnEnter", function(self) self.bg:SetTexture(0.75, 0.20, 0.22, 1) end)
+cancelBtn:SetScript("OnLeave", function(self) self.bg:SetTexture(0.60, 0.16, 0.18, 1) end)
 cancelBtn:SetPoint("RIGHT", AccLuaAI.micBtn, "LEFT", -4, 0)
 cancelBtn:Hide()
 
@@ -1973,6 +1981,7 @@ clearBtn:SetScript("OnClick", function()
     RenderHistory(false)
     -- CHAT has no host dialogue of its own ([AI:CHAT] is one-shot): only the screen is cleared.
     if mode == "actions" then Sys("[AI:RESET=actions]") elseif mode == "talk" then Sys("[AI:RESET]") end
+    SysStatus("|cff66ccff" .. T("Чат и контекст очищены", "Chat & context cleared") .. "|r")
 end)
 
 -- Copy window: the last answer (for code), "All" shows the whole history.
@@ -1984,7 +1993,8 @@ AccLuaAI.copyFrame = copyFrame
 copyFrame:SetWidth(620)
 copyFrame:SetHeight(380)
 copyFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
-copyFrame:SetFrameStrata("DIALOG")
+copyFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+copyFrame:SetFrameLevel((frame:GetFrameLevel() or 50) + 30)
 copyFrame:EnableMouse(true)
 -- v18: draggable by its top strip (the frame used to be stuck under the AI window).
 copyFrame:SetMovable(true)
@@ -2666,11 +2676,7 @@ end)
 local _prevOnHide = frame:GetScript("OnHide")
 frame:SetScript("OnHide", function(self)
     fileMenu:Hide()
-    -- Free KoboldCpp RAM when leaving the AI section; host stays until WoW exit.
-    if AccLuaAI.engineWanted then
-        AccLuaAI.engineWanted = false
-        Sys("[AI:SLEEP]")
-    end
+    -- Cloud relay uses zero local RAM: hiding the window never aborts an active reply.
     if _prevOnHide then _prevOnHide(self) end
 end)
 
@@ -2678,7 +2684,8 @@ end)
 output:EnableMouse(true)
 
 thinkBtn:SetScript("OnClick", function()
-    Sys("[AI:THINK=" .. (AccLuaAI.think == false and "1" or "0") .. "]")
+    SysStatus("|cff6be3ffDeepSeek Flash|r · " .. T("уровень LOW, без размышлений (быстрые ответы, защищённый сервер AccLua)",
+        "LOW effort, non-thinking (fast replies via secured AccLua relay)"))
 end)
 -- v28: «Сеть» label = local value at once (an older host that never answers keeps it); [WEB]n[/WEB] corrects it.
 function AccLuaAI.SetWeb(n)
@@ -2703,9 +2710,9 @@ Tip(modeBtn, "TALK", T("Вопросы, код, макросы, поиск в и
 Tip(actBtn, "ACTIONS", T("Действия персонажа: прыгни, сядь, открой сумку, иди к NPC.", "Character actions: jump, sit, open bags, go to NPC."))
 Tip(chatBtn, "CHAT", T("ИИ общается в игровом чате: отвечает на ЛС и /say на любые темы. Всё выключено по умолчанию - включите переключатели под шапкой.",
     "The AI talks in the game chat: replies to whispers and /say on any topic. All off by default - enable the toggles under the header."))
-Tip(thinkBtn, T("Размышление перед кодом", "Thinking before code"),
-    T("Вкл: код и макросы точнее, но ответ 20–90 с. Выкл: ответ 5–15 с. Стоп рядом с Send прерывает долгий ответ.",
-        "On: more accurate code/macros, 20–90 s. Off: 5–15 s. Stop next to Send cancels a long reply."))
+Tip(thinkBtn, T("DeepSeek Flash · LOW", "DeepSeek Flash · LOW"),
+    T("Быстрый режим без размышлений (LOW): ответы за 0.5–3 сек, память диалога (6 ходов), поиск в сети, макросы и Lua 3.3.5a. Работает через защищённый сервер AccLua по вашей лицензии.",
+        "Fast non-thinking mode (LOW): ~0.5–3 s replies, 6-turn dialogue memory, web search, WoW 3.3.5a macros & Lua. Runs through the license-gated AccLua relay."))
 Tip(AccLuaAI.webBtn, T("Поиск в интернете", "Web search"),
     T("Авто: ищет в интернете, когда вопрос похож на поиск или начинается с «?». Вкл: ищет всегда (кроме кода). Выкл: только вопросы с «?». Клик - следующий режим.",
         "Auto: searches the web when the question looks like a search or starts with \"?\". On: always searches (except code). Off: only questions starting with \"?\". Click = next mode."))
@@ -2817,15 +2824,10 @@ function HandleSys(text, raw, kind, cmd)
     end
     local think = text:match("%[THINK%](%d)%[/THINK%]")
     if think then
-        local was = AccLuaAI.think
-        AccLuaAI.think = think == "1"
-        thinkBtn.text:SetText(ThinkLabel(AccLuaAI.think))
-        FitBtn(thinkBtn, 56)
+        AccLuaAI.think = false
+        thinkBtn.text:SetText(ThinkLabel(false))
+        FitBtn(thinkBtn, 52)
         LayoutHeader()
-        if AccLuaAI.think and was ~= nil and not was then
-            SysStatus("|cffffd200" .. T("Думать: вкл - код точнее, но ответ 1-3 минуты на слабой модели. Выкл = 10-30 с.",
-                "Think: on - better code, but 1-3 minutes per answer on a small model. Off = 10-30 s.") .. "|r")
-        end
         return
     end
     local web = text:match("^%[WEB%](%d)%[/WEB%]") -- anchored: a [HISTORY] payload may quote the tag
@@ -2988,8 +2990,8 @@ local tAllow = Toggle("allowOnly", T("Только белый список", "Al
         "Answer only the names in the list (second line). On by default; an empty list = nobody."))
 tAllow:SetPoint("LEFT", tSay, "RIGHT", 6, 0)
 local tDraft = Toggle("draft", T("Черновик (Enter вручную)", "Draft (Enter to send)"), T("Черновик", "Draft"),
-    T("Выкл (по умолчанию): ИИ отправляет ответ сам - не чаще 1 раза в 1.5 с и не больше 3 ответов в минуту одному игроку. Вкл: ответ только вставляется в поле чата («/w Имя ...»), отправляете Enter.",
-        "Off (default): the AI sends the reply itself - at most once per 1.5 s and 3 replies per minute per player. On: the reply is only put into the chat input (\"/w Name ...\"), Enter sends it."))
+    T("Выкл (по умолчанию): ИИ отправляет ответ сам — не чаще 1 раза в 1.5 с и не больше 8 ответов в минуту одному игроку. Вкл: ответ только вставляется в поле чата («/w Имя ...»), отправляете Enter.",
+        "Off (default): the AI sends the reply itself — at most once per 1.5 s and 8 replies per minute per player. On: the reply is only put into the chat input (\"/w Name ...\"), Enter sends it."))
 tDraft:SetPoint("LEFT", tAllow, "RIGHT", 6, 0)
 
 local allowLabel = chatRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -2999,19 +3001,24 @@ allowLabel:SetText(T("Белый список:", "Allowlist:"))
 local nickEdit = CreateFrame("EditBox", nil, chatRow, "InputBoxTemplate")
 nickEdit:SetAutoFocus(false)
 nickEdit:SetMaxLetters(24)
-nickEdit:SetWidth(96)
+nickEdit:SetWidth(92)
 nickEdit:SetHeight(18)
-nickEdit:SetPoint("LEFT", allowLabel, "RIGHT", 10, 0)
+nickEdit:SetPoint("LEFT", allowLabel, "RIGHT", 8, 0)
 chatUI.nick = nickEdit
-local addNickBtn = Button(chatRow, 60, T("Добавить", "Add"))
+local addNickBtn = Button(chatRow, 58, T("Добавить", "Add"))
 addNickBtn:SetHeight(18)
-addNickBtn:SetPoint("LEFT", nickEdit, "RIGHT", 6, 0)
-FitBtn(addNickBtn, 56)
+addNickBtn:SetPoint("LEFT", nickEdit, "RIGHT", 5, 0)
+FitBtn(addNickBtn, 54)
 chatUI.add = addNickBtn
-local clearNickBtn = Button(chatRow, 60, T("Очистить", "Clear"))
+local addTargetBtn = Button(chatRow, 52, T("+ Цель", "+ Target"))
+addTargetBtn:SetHeight(18)
+addTargetBtn:SetPoint("LEFT", addNickBtn, "RIGHT", 3, 0)
+FitBtn(addTargetBtn, 48)
+chatUI.addTarget = addTargetBtn
+local clearNickBtn = Button(chatRow, 58, T("Очистить", "Clear"))
 clearNickBtn:SetHeight(18)
-clearNickBtn:SetPoint("LEFT", addNickBtn, "RIGHT", 3, 0)
-FitBtn(clearNickBtn, 56)
+clearNickBtn:SetPoint("LEFT", addTargetBtn, "RIGHT", 3, 0)
+FitBtn(clearNickBtn, 54)
 chatUI.clear = clearNickBtn
 local allowList = chatRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 allowList:SetPoint("LEFT", clearNickBtn, "RIGHT", 8, 0)
@@ -3047,15 +3054,31 @@ end
 addNickBtn:SetScript("OnClick", AddNick)
 nickEdit:SetScript("OnEnterPressed", AddNick)
 nickEdit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+addTargetBtn:SetScript("OnClick", function()
+    if type(UnitExists) == "function" and UnitExists("target")
+            and (type(UnitIsPlayer) ~= "function" or UnitIsPlayer("target")) then
+        local name = CleanName(type(UnitName) == "function" and UnitName("target") or "")
+        if name ~= "" and not name:find("[%s|%[%]]") then
+            if not IsAllowed(name) then cfg.allow[#cfg.allow + 1] = name end
+            AccLuaAI.RefreshChatUI()
+            SysStatus("|cff33dd66" .. T("Добавлен в белый список: ", "Added to allowlist: ") .. Shown(name) .. "|r")
+            return
+        end
+    end
+    SysStatus("|cffffd200" .. T("Выберите игрока в цель, чтобы добавить его ник", "Target a player first to add their name") .. "|r")
+end)
 clearNickBtn:SetScript("OnClick", function()
     cfg.allow = {}
     AccLuaAI.RefreshChatUI()
 end)
 Tip(nickEdit, T("Ник игрока", "Player name"),
-    T("Ник как в игре (регистр важен). Enter или «Добавить» - в белый список.",
-        "The name as in game (case matters). Enter or Add puts it into the allowlist."))
+    T("Ник как в игре (регистр не важен). Enter или «Добавить» — в белый список.",
+        "Player name as in game (case-insensitive). Enter or Add puts it into the allowlist."))
 Tip(addNickBtn, T("Добавить ник", "Add name"),
     T("Добавить ник из поля в белый список.", "Add the name from the field to the allowlist."))
+Tip(addTargetBtn, T("Добавить цель", "Add target"),
+    T("В 1 клик добавить ник текущего выбранного игрока (target) в белый список.",
+        "One-click add your current targeted player to the allowlist."))
 Tip(clearNickBtn, T("Очистить список", "Clear the list"),
     T("Удалить все ники из белого списка (при «Только белый список» ИИ никому не ответит).",
         "Remove every name from the allowlist (with Allowlist only the AI answers nobody)."))
