@@ -49,7 +49,7 @@
 -- Model text is display-only. It is never evaluated as Lua or as an action.
 -- No chat-frame output: replies open this window instead.
 
-local UIVER = 30
+local UIVER = 31
 local prev = _G.AccLuaAI
 if type(prev) == "table" and prev.ver == UIVER and prev.frame then
     return
@@ -215,8 +215,7 @@ local function SendTracked(kind, text)
     -- The wait is set before the send, so an error the DLL delivers at once still finds it.
     if kind == "sys" then
         if SysAwaited(now) or (AccLuaAI.sysSerial and ChatAwaited(now)) then return false end
-        -- v28: [AI:WEB...] waits 5 s only: an older host that never answers must not hold the queue for 20 s.
-        AccLuaAI.waitingSys, AccLuaAI.waitingSysUntil = Trim(text), now + (tostring(text):find("^%[AI:WEB") and 5 or 20)
+        AccLuaAI.waitingSys, AccLuaAI.waitingSysUntil = Trim(text), now + 4
         if SendToHost(text) then return true end
         AccLuaAI.waitingSys, AccLuaAI.waitingSysUntil = nil, nil
         return false
@@ -356,7 +355,7 @@ local function FitBtn(b, minW)
     return w
 end
 local function ThinkLabel(_)
-    return "|cff6be3ffFlash|r"
+    return "|cff6be3ffv0.1|r"
 end
 
 local modeBtn = Button(frame, 52, "TALK")
@@ -368,14 +367,17 @@ do -- v20: segmented look: one dark groove behind the three tabs
     groove:SetPoint("BOTTOMRIGHT", chatBtn, "BOTTOMRIGHT", 2, -2)
     groove:SetTexture(0, 0, 0, 0.35)
 end
--- v30: DeepSeek Flash LOW (non-thinking) indicator badge.
-local thinkBtn = Button(frame, 54, ThinkLabel(false))
+-- v31: AccLua AI v0.1 version badge.
+local thinkBtn = Button(frame, 44, ThinkLabel(false))
 thinkBtn.bg:SetTexture(0.08, 0.20, 0.28, 1)
 thinkBtn:SetScript("OnLeave", function(self) self.bg:SetTexture(0.08, 0.20, 0.28, 1) end)
 -- v28: web search mode on the host ([AI:WEB=n]: 0 = only "?" questions, 1 = auto (default), 2 = always).
 -- Kept in AccLuaAI (the main chunk is near Lua 5.1's 200-locals limit).
 AccLuaAI.web = 1
 AccLuaAI.webBtn = Button(frame, 64, T("Сеть:авто", "Web:auto"))
+-- v31: live game context toggle (class, spec, level, zone, target) auto-injected into TALK questions.
+AccLuaAI.ctxOn = true
+AccLuaAI.ctxBtn = Button(frame, 64, T("Конт:вкл", "Ctx:on"))
 local runBtn = Button(frame, 40, "Run")
 -- "Stop act" stops a running local ACTION; the request Stop next to Send cancels a waiting reply.
 local stopBtn = Button(frame, 56, "Stop act")
@@ -392,18 +394,19 @@ local unloadBtn = Button(frame, 48, T("Снять", "Unload"))
 local unloadBlockBtn = Button(frame, 72, T("Снять блок", "Unload blk"))
 local applyBtn = Button(frame, 64, T("Применить", "Apply"))
 local reloadBtn = Button(frame, 52, "Reload")
-for _, b in ipairs({ modeBtn, actBtn, chatBtn, thinkBtn, AccLuaAI.webBtn, runBtn, stopBtn, sayBtn,
+for _, b in ipairs({ modeBtn, actBtn, chatBtn, thinkBtn, AccLuaAI.webBtn, AccLuaAI.ctxBtn, runBtn, stopBtn, sayBtn,
         closeBtn, clearBtn, copyBtn, fileBtn, unloadBtn, unloadBlockBtn, applyBtn, reloadBtn }) do
     RaiseHeaderBtn(b)
 end
 
--- Row1: title + mode/think + context + X. Row2: constructor tools. Title drag strip stays free.
+-- Row1: title + mode/v0.1/web/ctx + context + X. Row2: constructor tools. Title drag strip stays free.
 local function LayoutHeader()
     FitBtn(modeBtn, 44)
     FitBtn(actBtn, 56)
     FitBtn(chatBtn, 44)
-    FitBtn(thinkBtn, 56)
+    FitBtn(thinkBtn, 40)
     FitBtn(AccLuaAI.webBtn, 56)
+    FitBtn(AccLuaAI.ctxBtn, 56)
     FitBtn(runBtn, 36)
     FitBtn(stopBtn, 48)
     FitBtn(sayBtn, 36)
@@ -428,7 +431,9 @@ local function LayoutHeader()
     thinkBtn:SetPoint("LEFT", chatBtn, "RIGHT", HDR_GAP + 4, 0)
     AccLuaAI.webBtn:ClearAllPoints()
     AccLuaAI.webBtn:SetPoint("LEFT", thinkBtn, "RIGHT", HDR_GAP, 0)
-    local leftAnchor = AccLuaAI.webBtn
+    AccLuaAI.ctxBtn:ClearAllPoints()
+    AccLuaAI.ctxBtn:SetPoint("LEFT", AccLuaAI.webBtn, "RIGHT", HDR_GAP, 0)
+    local leftAnchor = AccLuaAI.ctxBtn
     for _, b in ipairs({ runBtn, stopBtn, sayBtn }) do
         b:ClearAllPoints()
         if b:IsShown() then
@@ -535,7 +540,7 @@ end
 -- sent = questions for Up/Down recall (oldest first, 30 max), recall = position while browsing them.
 local function NewChat(intro) return { history = { intro }, plain = { "" }, top = 1, sent = {} } end
 AccLuaAI.chats = {
-        talk = NewChat("|cff66ccffAccLua AI|r |cff6be3ffDeepSeek Flash (LOW)|r — " .. T("быстрые ответы без размышлений, контекст диалога сохраняется. Пишите вопрос по WoW 3.3.5a, макрос или Lua-код; «?» или «найди ...» — поиск в интернете.", "fast non-thinking replies with dialogue memory. Ask about WoW 3.3.5a, macros or Lua; start with ? or say find/search for web search.")),
+        talk = NewChat("|cff66ccffAccLua AI v0.1|r — " .. T("быстрый игровой ИИ-помощник для WoW 3.3.5a. Помнит диалог, видит ваш класс/спек/зону/цель (кнопка «Конт»), ищет в сети («?» или «найди ...»), пишет макросы и Lua-скрипты.", "fast in-game WoW 3.3.5a assistant. Remembers dialogue, sees your class/spec/zone/target (Ctx toggle), searches the web (? or find/search), writes macros and Lua scripts.")),
     actions = NewChat("|cff66ccffACTIONS:|r " .. T("опишите действие (прыгни, сядь, открой сумку, иди к NPC ...)",
         "describe an action (jump, sit, open bags, go to NPC ...)")),
     chat = NewChat("|cff66ccffCHAT:|r " .. T("ИИ сам отвечает в игровой чат (ЛС / Сказать). Включите «Отвечать в ЛС» или «Отвечать в /say» и добавьте ники в белый список (или нажмите «+ Цель»). «Черновик» — если хотите отправлять Enter вручную.",
@@ -897,9 +902,10 @@ local function EntryBand(i, firstFS, lastFS, isYou)
     t.bg:Show() t.bar:Show()
 end
 local EXAMPLES = {
-    talk = { T("Кнопка, которая кастует заклинание по цели", "A button that casts a spell at the target"),
-             T("Макрос: атака + автоповорот к цели", "Macro: attack + auto-face the target"),
-             T("Что умеет " .. TQ .. "Cast и " .. TQ .. "1?", "What do " .. TQ .. "Cast and " .. TQ .. "1 do?") },
+    talk = { T("Капы, камни и чарки под мой спек (3.3.5)", "Stat caps, gems & enchants for my spec (3.3.5)"),
+             T("Тактика на мою цель / как контрить в PvP?", "Tactics for my target / PvP counter tips"),
+             T("Макрос на мой класс: кик по фокусу / бурст", "Macro for my class: focus kick / burst"),
+             T("Кнопка на экран для каста через " .. TQ .. "Cast", "On-screen button casting via " .. TQ .. "Cast") },
     actions = { T("прыгни", "jump"), T("сядь", "sit"), T("открой сумку", "open bags") },
     chat = { T("что ответить на «го в данж»?", "what to reply to \"lfg dungeon\"?"),
              T("придумай вежливый отказ", "a polite refusal"), T("поздоровайся кратко", "a short hello") },
@@ -1667,10 +1673,69 @@ sysQueue = {}
 function Sys(cmd) table.insert(sysQueue, cmd) end
 bootAt = nil
 
--- A chat request waits for startup, a pending chat reply and the silent commands queued or in flight
--- (they are answered at once; the startup [AI:CANCEL] must reach the host before any new question).
+-- v31: never block a user's question behind silent boot/sync commands (the DLL + async host
+-- handle control and chat requests concurrently, so typing immediately after open sends at once).
 function ChatBlocked()
-    return AccLuaAI.waitingKind ~= nil or bootAt ~= nil or sysQueue[1] ~= nil or SysAwaited()
+    return AccLuaAI.waitingKind ~= nil
+end
+
+-- Live read-only WoW 3.3.5a character/target context snapshot (pure standard WoW API).
+function AccLuaAI.BuildGameCtx()
+    if AccLuaAI.ctxOn == false then return "" end
+    local ok, snap = pcall(function()
+        local parts = {}
+        local cls = type(UnitClass) == "function" and select(1, UnitClass("player")) or nil
+        local lvl = type(UnitLevel) == "function" and UnitLevel("player") or nil
+        local race = type(UnitRace) == "function" and select(1, UnitRace("player")) or nil
+        local fac = type(UnitFactionGroup) == "function" and select(1, UnitFactionGroup("player")) or nil
+        if cls then
+            parts[#parts + 1] = "Player: " .. tostring(cls) .. (lvl and (" Lv" .. tostring(lvl)) or "") ..
+                (race and (" " .. tostring(race)) or "") .. (fac and ("/" .. tostring(fac)) or "")
+        end
+        if type(GetTalentTabInfo) == "function" then
+            local bestN, bestP, pts = nil, -1, {}
+            for i = 1, 3 do
+                local name, _, spent = GetTalentTabInfo(i)
+                spent = tonumber(spent) or 0
+                pts[i] = spent
+                if name and spent > bestP then bestP = spent bestN = name end
+            end
+            if bestN and (pts[1] + pts[2] + pts[3]) > 0 then
+                parts[#parts + 1] = "Spec: " .. tostring(bestN) .. " (" .. pts[1] .. "/" .. pts[2] .. "/" .. pts[3] .. ")"
+            end
+        end
+        local zone = type(GetRealZoneText) == "function" and GetRealZoneText() or ""
+        local sub = type(GetSubZoneText) == "function" and GetSubZoneText() or ""
+        if zone ~= "" then
+            parts[#parts + 1] = "Zone: " .. zone .. ((sub ~= "" and sub ~= zone) and (" - " .. sub) or "")
+        end
+        if type(UnitHealth) == "function" and type(UnitHealthMax) == "function" then
+            local hp, hpm = UnitHealth("player") or 0, UnitHealthMax("player") or 0
+            if hpm > 0 then parts[#parts + 1] = "HP:" .. math.floor(hp * 100 / hpm) .. "%" end
+        end
+        local rN = type(GetNumRaidMembers) == "function" and (GetNumRaidMembers() or 0) or 0
+        local pN = type(GetNumPartyMembers) == "function" and (GetNumPartyMembers() or 0) or 0
+        if rN > 0 then parts[#parts + 1] = "Raid:" .. rN
+        elseif pN > 0 then parts[#parts + 1] = "Party:" .. (pN + 1) end
+        if type(UnitExists) == "function" and UnitExists("target") then
+            local tn = type(UnitName) == "function" and UnitName("target") or "?"
+            local tl = type(UnitLevel) == "function" and UnitLevel("target") or 0
+            local tc = type(UnitClassification) == "function" and UnitClassification("target") or ""
+            local tp = type(UnitIsPlayer) == "function" and UnitIsPlayer("target")
+            local tcls = tp and type(UnitClass) == "function" and select(1, UnitClass("target")) or nil
+            local host = type(UnitCanAttack) == "function" and UnitCanAttack("player", "target") and "hostile" or "friendly"
+            local thp, thpm = type(UnitHealth) == "function" and UnitHealth("target") or 0,
+                type(UnitHealthMax) == "function" and UnitHealthMax("target") or 0
+            local hpStr = thpm > 0 and (" " .. math.floor(thp * 100 / thpm) .. "%") or ""
+            local lvStr = tl == -1 and "Boss" or (tl > 0 and ("Lv" .. tl) or "")
+            parts[#parts + 1] = "Target: " .. tostring(tn) .. " (" .. host ..
+                (tcls and (", " .. tostring(tcls)) or (tc ~= "" and tc ~= "normal" and (", " .. tc) or "")) ..
+                (lvStr ~= "" and (", " .. lvStr) or "") .. hpStr .. ")"
+        end
+        return table.concat(parts, " | ")
+    end)
+    if ok and type(snap) == "string" and snap ~= "" then return snap end
+    return ""
 end
 
 -- Commands the host refused with "busy" while it generates (reset / delete / switch): sent again once the
@@ -1709,7 +1774,11 @@ end
 function SendRequest(item)
     local hostRequest = item.text
     if item.game then hostRequest = item.host
-    elseif item.mode == "actions" then hostRequest = "[AI:ACTIONS] " .. item.text end
+    elseif item.mode == "actions" then hostRequest = "[AI:ACTIONS] " .. item.text
+    elseif item.mode == "talk" and type(AccLuaAI.BuildGameCtx) == "function" then
+        local ctx = AccLuaAI.BuildGameCtx()
+        if ctx ~= "" then hostRequest = "[AI:CTX]" .. ctx .. "[/AI:CTX] " .. hostRequest end
+    end
     if not SendTracked(item.mode, hostRequest) then return false end
     local chat = Chat(item.mode)
     local you = item.game and GameHead(item) or YouLine(item.text)
@@ -2684,9 +2753,23 @@ end)
 output:EnableMouse(true)
 
 thinkBtn:SetScript("OnClick", function()
-    SysStatus("|cff6be3ffDeepSeek Flash|r · " .. T("уровень LOW, без размышлений (быстрые ответы, защищённый сервер AccLua)",
-        "LOW effort, non-thinking (fast replies via secured AccLua relay)"))
+    SysStatus("|cff6be3ffAccLua AI v0.1|r · " .. T("быстрый игровой ИИ-помощник для WoW 3.3.5a (память диалога, живой контекст, поиск в сети, макросы и Lua)",
+        "fast in-game WoW 3.3.5a assistant (dialogue memory, live context, web search, macros & Lua)"))
 end)
+-- v31: live WoW context toggle (Конт:вкл / Конт:выкл).
+function AccLuaAI.SetCtx(on)
+    AccLuaAI.ctxOn = on and true or false
+    AccLuaAI.ctxBtn.text:SetText(AccLuaAI.ctxOn and T("Конт:вкл", "Ctx:on") or T("Конт:выкл", "Ctx:off"))
+    SetActive(AccLuaAI.ctxBtn, AccLuaAI.ctxOn)
+    LayoutHeader()
+end
+AccLuaAI.ctxBtn:SetScript("OnClick", function()
+    AccLuaAI.SetCtx(not AccLuaAI.ctxOn)
+    SysStatus(AccLuaAI.ctxOn
+        and ("|cff33dd66" .. T("Контекст персонажа ВКЛ: ИИ видит ваш класс, спек, зону и цель", "Character context ON: AI sees your class, spec, zone & target") .. "|r")
+        or ("|cff999999" .. T("Контекст персонажа ВЫКЛ", "Character context OFF") .. "|r"))
+end)
+AccLuaAI.SetCtx(true)
 -- v28: «Сеть» label = local value at once (an older host that never answers keeps it); [WEB]n[/WEB] corrects it.
 function AccLuaAI.SetWeb(n)
     n = tonumber(n)
@@ -2710,9 +2793,12 @@ Tip(modeBtn, "TALK", T("Вопросы, код, макросы, поиск в и
 Tip(actBtn, "ACTIONS", T("Действия персонажа: прыгни, сядь, открой сумку, иди к NPC.", "Character actions: jump, sit, open bags, go to NPC."))
 Tip(chatBtn, "CHAT", T("ИИ общается в игровом чате: отвечает на ЛС и /say на любые темы. Всё выключено по умолчанию - включите переключатели под шапкой.",
     "The AI talks in the game chat: replies to whispers and /say on any topic. All off by default - enable the toggles under the header."))
-Tip(thinkBtn, T("DeepSeek Flash · LOW", "DeepSeek Flash · LOW"),
-    T("Быстрый режим без размышлений (LOW): ответы за 0.5–3 сек, память диалога (6 ходов), поиск в сети, макросы и Lua 3.3.5a. Работает через защищённый сервер AccLua по вашей лицензии.",
-        "Fast non-thinking mode (LOW): ~0.5–3 s replies, 6-turn dialogue memory, web search, WoW 3.3.5a macros & Lua. Runs through the license-gated AccLua relay."))
+Tip(thinkBtn, "AccLua AI v0.1",
+    T("AccLua AI v0.1 — быстрый игровой ИИ-помощник для WoW 3.3.5a: ответы ~0.5–2 с, память диалога (6 ходов), поиск в сети, тактики, капы, макросы и Lua.",
+        "AccLua AI v0.1 — fast in-game WoW 3.3.5a assistant: ~0.5–2 s replies, 6-turn memory, web search, tactics, stat caps, macros & Lua."))
+Tip(AccLuaAI.ctxBtn, T("Контекст игры", "Live Game Context"),
+    T("Вкл: автоматически передаёт ИИ ваш класс, спек, уровень, зону и текущую цель (только для вопросов TALK), чтобы не писать это вручную. Клик — вкл/выкл.",
+        "On: automatically shares your class, spec, level, zone & current target with TALK questions so you don't have to type them. Click to toggle."))
 Tip(AccLuaAI.webBtn, T("Поиск в интернете", "Web search"),
     T("Авто: ищет в интернете, когда вопрос похож на поиск или начинается с «?». Вкл: ищет всегда (кроме кода). Выкл: только вопросы с «?». Клик - следующий режим.",
         "Auto: searches the web when the question looks like a search or starts with \"?\". On: always searches (except code). Off: only questions starting with \"?\". Click = next mode."))
@@ -3274,12 +3360,9 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
     end
     if bootAt and now > bootAt then
         bootAt = nil
-        -- First open of the AI window: cancel stale work, wake the AI host, then UI state.
-        table.insert(sysQueue, 1, "[AI:CANCEL]")
-        table.insert(sysQueue, 2, "[AI:WAKE]")
-        table.insert(sysQueue, 3, "[AI:HISTORY]")
-        table.insert(sysQueue, 4, "[AI:THINK]")
-        table.insert(sysQueue, 5, "[AI:WEB]")
+        -- v31: lightweight non-blocking boot sync (only history + web mode; never delays typed chat).
+        table.insert(sysQueue, 1, "[AI:HISTORY]")
+        table.insert(sysQueue, 2, "[AI:WEB]")
     end
     -- Timeouts first: an expired talk/actions request must get its "timeout" line before anything is sent.
     local kind = AccLuaAI.waitingKind
