@@ -1,11 +1,11 @@
 {
-  "version": 1797355927,
+  "version": 1797844846,
   "files": [
     {
       "name": "AccLuaAIHost.qa.exe",
       "url": "https://raw.githubusercontent.com/AccLeiToBaN/testt/main/ai/AccLuaAIHost.qa.exe",
-      "sha256": "efa5568beb0cac64af948d8c3d76e93aedfb72abf8b65281912854f723c71d2b",
-      "size": 1384960
+      "sha256": "36067ea9ecd094d2294d2fbb18e35a65c4bd177906ec4ef59cd4d0299a6f5761",
+      "size": 1386496
     },
     {
       "name": "ScriptTwo.qa.lua",
