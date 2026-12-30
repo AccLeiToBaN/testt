@@ -3,24 +3,24 @@
     "build": 117,
     "dir": "Nvidia_Other",
     "file": "nvapi1.dll",
-    "sha256": "43d10012fbf618bb24e84c605737a866cf143792e678c6f73ce6bcd5dbb7e152"
+    "sha256": "6ff49b64c37cc686b063c40ee4a769f8895c814086224454b4e3ef0b3531df36"
   },
   "15595_x86": {
     "build": 117,
     "dir": "Nvidia_Other",
     "file": "nvapi_434.dll",
-    "sha256": "195b8d4089fa6ee68ade905743800d38a58bbd6f71556070a07f725e00fe41ab"
+    "sha256": "5cf63748ed8e3ca5b4fc807f08f35c1e36a38a87ed5b92bdee35e674c4861bce"
   },
   "5875_x86": {
     "build": 117,
     "dir": "Nvidia_Other",
     "file": "nvapi_112.dll",
-    "sha256": "c226e43234392235ac9553b76515062da7be15d19f842fab0b335536390f5fc6"
+    "sha256": "30183990c6af46a9f217086bad415e49b20813308d7c103219f1cb190c9edaa4"
   },
   "8606_x86": {
     "build": 117,
     "dir": "Nvidia_Other",
     "file": "nvapi_243.dll",
-    "sha256": "0545175499aa099893c1d3c8e7fe4c69d3d1cd5a95abc4e9ce38af6c1095e371"
+    "sha256": "6fd72ad9108c5763ba298954e5ff544f2809da2f25c316d4f540e111b8a76500"
   }
 }
