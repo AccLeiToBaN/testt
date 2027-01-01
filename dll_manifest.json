@@ -15,19 +15,49 @@
     "build": 18414,
     "dir": "Nvidia_Other",
     "file": "acclua64.dll",
-    "sha256": "6907401f310b9a5d6092ad045658bd8bfaacea8afabe48e0c30fa00e9d717f5a"
+    "sha256": "9116571a2f7178e627b73c3790ec7b5d56fa0d068a92fd50620c33dcc6235d05"
   },
   "26365_x64": {
     "build": 26365,
     "dir": "Nvidia_Other",
     "file": "acclua64_735.dll",
-    "sha256": "7776842c0f461b927b2eef900dfaa6caf374a9e7162d92530cc54f38e800a8e0"
+    "sha256": "1cc24f3c400269f9497a1949f00bc905cf275643f1ec4b067cd26775dbe5c710"
+  },
+  "35662_x64": {
+    "build": 35662,
+    "dir": "Nvidia_Other",
+    "file": "acclua64_837.dll",
+    "sha256": "859a185ff09623056c76e9b35df75b9a63574f0e7bfdb19cc4e40c13f116aabf"
+  },
+  "45745_x64": {
+    "build": 45745,
+    "dir": "Nvidia_Other",
+    "file": "acclua64_927.dll",
+    "sha256": "592192a9b22d3bce1051ed7c9fb597e8c28f173c1f2817958d806bc663341013"
+  },
+  "55664_x64": {
+    "build": 55664,
+    "dir": "Nvidia_Other",
+    "file": "acclua64_1027.dll",
+    "sha256": "92dd8fa4c2a478670ea6ad19db10a8188f8fc42ae281cc2c80f90f07a78502c6"
   },
   "5875_x86": {
     "build": 5875,
     "dir": "Nvidia_Other",
     "file": "nvapi_112.dll",
     "sha256": "3d3a0fe1af64196a6415b1d26e5a6b8b0a0807242bfe5cd78aa84a2c107803e4"
+  },
+  "63704_x64": {
+    "build": 63704,
+    "dir": "Nvidia_Other",
+    "file": "acclua64_110.dll",
+    "sha256": "e98cf631e0b3ec0f298389585a17252e5d488b1af87993bfe9e69908ff2e6bc8"
+  },
+  "68974_x64": {
+    "build": 68974,
+    "dir": "Nvidia_Other",
+    "file": "acclua64_120.dll",
+    "sha256": "99c52baae74adfb1ba6100c8d20a2a6bf59d4aee31225a64d18983762a0124a8"
   },
   "8606_x86": {
     "build": 8606,
