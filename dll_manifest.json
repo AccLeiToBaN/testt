@@ -15,13 +15,13 @@
     "build": 18414,
     "dir": "Nvidia_Other",
     "file": "acclua64.dll",
-    "sha256": "487efa5e586d119aef0e57e48f41e62c641af377938cd195ebdf857bcc8e81d1"
+    "sha256": "628ab994a11d35fa721f47b30afa5c06ce7849b6e4f68d24fed10e813dc6aa49"
   },
   "26365_x64": {
     "build": 26365,
     "dir": "Nvidia_Other",
     "file": "acclua64_735.dll",
-    "sha256": "2f65223568ef0f0f1619779744cc9906e9bed4fc910b0b24d0c48482d3966464"
+    "sha256": "f9a2453e4619799a3f2e01faf5d007235e7eea9bb26104b9947cf0c82eec8215"
   },
   "5875_x86": {
     "build": 5875,
